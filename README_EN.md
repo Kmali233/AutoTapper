@@ -4,10 +4,10 @@
 
 <p>
   <a href="https://github.com/Kmali233/AutoTapper/releases/latest">
-    <img src="https://img.shields.io/badge/Download-Latest%20APK%20(v2.7)-22c55e?style=for-the-badge&logo=android&logoColor=white" alt="Download Latest APK"/>
+    <img src="https://img.shields.io/badge/Download-Latest%20APK%20(v2.8)-22c55e?style=for-the-badge&logo=android&logoColor=white" alt="Download Latest APK"/>
   </a>
   <a href="https://github.com/Kmali233/AutoTapper/releases">
-    <img src="https://img.shields.io/badge/Releases-v1.0%20~%20v2.7-38bdf8?style=for-the-badge&logo=github" alt="All Releases"/>
+    <img src="https://img.shields.io/badge/Releases-v1.0%20~%20v2.8-38bdf8?style=for-the-badge&logo=github" alt="All Releases"/>
   </a>
   <img src="https://img.shields.io/badge/Android-11%2B%20(API%2030)-3DDC84?style=for-the-badge&logo=android&logoColor=white" alt="Android 11+"/>
   <img src="https://img.shields.io/badge/Root-Not%20Required-f59e0b?style=for-the-badge" alt="No Root"/>
@@ -41,8 +41,8 @@
 
 | Link | Details |
 | --- | --- |
-| [**👉 Latest Release (v2.7)**](https://github.com/Kmali233/AutoTapper/releases/latest) | Download **`AutoTapper-v2.7.apk`** under the **Assets** section |
-| [**📚 All Releases (`v1.0` ~ `v2.7`)**](https://github.com/Kmali233/AutoTapper/releases) | Full version history ordered newest-first |
+| [**👉 Latest Release (v2.8)**](https://github.com/Kmali233/AutoTapper/releases/latest) | Download **`AutoTapper-v2.8.apk`** under the **Assets** section |
+| [**📚 All Releases (`v1.0` ~ `v2.8`)**](https://github.com/Kmali233/AutoTapper/releases) | Full version history ordered newest-first |
 
 ### Requirements & Setup
 - **Android 11 (API 30)+**, **No Root required**.

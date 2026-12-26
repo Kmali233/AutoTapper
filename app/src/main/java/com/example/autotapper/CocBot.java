@@ -544,12 +544,21 @@ public class CocBot {
                     break;
                 }
                 case LINE: {
-                    int x1 = clamp(Math.round(a.fx1 * scr[0]) + random.nextInt(11) - 5, 0, scr[0] - 1);
-                    int y1 = clamp(Math.round(a.fy1 * scr[1]) + random.nextInt(11) - 5, 0, scr[1] - 1);
-                    int x2 = clamp(Math.round(a.fx2 * scr[0]) + random.nextInt(11) - 5, 0, scr[0] - 1);
-                    int y2 = clamp(Math.round(a.fy2 * scr[1]) + random.nextInt(11) - 5, 0, scr[1] - 1);
-                    svc.swipe(x1, y1, x2, y2, a.durMs);
-                    svc.sleepMs(200);
+                    // 部落冲突战场里单指滑动会触发拖动视角而不是下兵，
+                    // 因此将划线自动拆解为沿线均匀分布的快速连点，既沿线一字铺兵又绝不拖偏视角。
+                    int x1 = clamp(Math.round(a.fx1 * scr[0]), 0, scr[0] - 1);
+                    int y1 = clamp(Math.round(a.fy1 * scr[1]), 0, scr[1] - 1);
+                    int x2 = clamp(Math.round(a.fx2 * scr[0]), 0, scr[0] - 1);
+                    int y2 = clamp(Math.round(a.fy2 * scr[1]), 0, scr[1] - 1);
+                    int count = clamp(Math.round(a.durMs / 85.0f), 6, 28);
+                    for (int s = 0; s < count && svc.isRunning(); s++) {
+                        float t = (count == 1) ? 0f : (float) s / (count - 1);
+                        int px = clamp(Math.round(x1 + t * (x2 - x1)), 0, scr[0] - 1);
+                        int py = clamp(Math.round(y1 + t * (y2 - y1)), 0, scr[1] - 1);
+                        svc.tap(px, py);
+                        svc.sleepMs(35);
+                    }
+                    svc.sleepMs(140);
                     break;
                 }
                 case WAIT: {
