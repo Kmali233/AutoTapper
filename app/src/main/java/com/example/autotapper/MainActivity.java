@@ -48,6 +48,8 @@ public class MainActivity extends Activity {
     public static final String KEY_COC_LOOT_FILTER = "coc_loot_filter";
     public static final String KEY_COC_LOOT_MIN_WAN = "coc_loot_min_wan";
     public static final String KEY_COC_MAX_SKIPS = "coc_max_skips";
+    public static final String KEY_COC_USE_PLAYBOOK = "coc_use_playbook";
+    public static final String KEY_COC_PLAYBOOK_SWEEP = "coc_playbook_sweep";
 
     public static final String DEFAULT_SCRIPT =
             "# 示例：请用悬浮窗「取点」获取坐标后修改\n"
@@ -80,6 +82,9 @@ public class MainActivity extends Activity {
     private CheckBox cocLootFilterCheck;
     private EditText cocLootMinWanEdit;
     private EditText cocMaxSkipsEdit;
+    private CheckBox cocUsePlaybookCheck;
+    private CheckBox cocPlaybookSweepCheck;
+    private TextView playbookStatusView;
     private TextView calibStatusView;
 
     private EditText scriptEdit;
@@ -187,6 +192,20 @@ public class MainActivity extends Activity {
         cocBox.addView(cocLootFilterCheck);
         cocLootMinWanEdit = addNumberRow(cocBox, "战利品最低达标(万)：");
         cocMaxSkipsEdit = addNumberRow(cocBox, "最多连续点「下一个」次数：");
+
+        cocUsePlaybookCheck = new CheckBox(this);
+        cocUsePlaybookCheck.setText("使用自定义战术板放兵（游戏内点悬浮条「战术」编排）");
+        cocBox.addView(cocUsePlaybookCheck);
+
+        cocPlaybookSweepCheck = new CheckBox(this);
+        cocPlaybookSweepCheck.setText("战术放完后自动补放剩余未变灰兵种");
+        cocBox.addView(cocPlaybookSweepCheck);
+
+        playbookStatusView = new TextView(this);
+        playbookStatusView.setTextSize(12);
+        playbookStatusView.setTextColor(Color.parseColor("#5B21B6"));
+        playbookStatusView.setPadding(0, dp(4), 0, dp(4));
+        cocBox.addView(playbookStatusView);
 
         TextView calibTitle = new TextView(this);
         calibTitle.setText("校准状态（进入游戏后点悬浮窗「校准」完成）");
@@ -411,6 +430,8 @@ public class MainActivity extends Activity {
         cocLootFilterCheck.setChecked(prefs.getBoolean(KEY_COC_LOOT_FILTER, true));
         cocLootMinWanEdit.setText(String.valueOf(prefs.getInt(KEY_COC_LOOT_MIN_WAN, 100)));
         cocMaxSkipsEdit.setText(String.valueOf(prefs.getInt(KEY_COC_MAX_SKIPS, 50)));
+        cocUsePlaybookCheck.setChecked(prefs.getBoolean(KEY_COC_USE_PLAYBOOK, false));
+        cocPlaybookSweepCheck.setChecked(prefs.getBoolean(KEY_COC_PLAYBOOK_SWEEP, true));
 
         scriptEdit.setText(prefs.getString(KEY_SCRIPT, DEFAULT_SCRIPT));
         loopsEdit.setText(String.valueOf(prefs.getInt(KEY_LOOPS, 0)));
@@ -468,6 +489,8 @@ public class MainActivity extends Activity {
                 .putBoolean(KEY_COC_LOOT_FILTER, cocLootFilterCheck.isChecked())
                 .putInt(KEY_COC_LOOT_MIN_WAN, lootMinWan)
                 .putInt(KEY_COC_MAX_SKIPS, maxSkips)
+                .putBoolean(KEY_COC_USE_PLAYBOOK, cocUsePlaybookCheck.isChecked())
+                .putBoolean(KEY_COC_PLAYBOOK_SWEEP, cocPlaybookSweepCheck.isChecked())
                 .putString(KEY_SCRIPT, script)
                 .putInt(KEY_LOOPS, loops)
                 .putBoolean(KEY_JITTER, jitterCheck.isChecked())
@@ -512,6 +535,15 @@ public class MainActivity extends Activity {
     }
 
     private void refreshCalibStatus() {
+        int planSteps = Playbook.count(this);
+        if (planSteps > 0) {
+            playbookStatusView.setText("自定义战术板：已保存 " + planSteps + " 步（游戏内点悬浮条「战术」可随时修改）");
+        } else {
+            playbookStatusView.setText("自定义战术板：未录制（游戏内侦察界面点「战术」即可画轨迹编排）");
+        }
+        SharedPreferences prefs = getSharedPreferences(PREFS_NAME, MODE_PRIVATE);
+        cocUsePlaybookCheck.setChecked(prefs.getBoolean(KEY_COC_USE_PLAYBOOK, false));
+
         StringBuilder sb = new StringBuilder();
         int[] scr = Calib.getSavedScreenSize(this);
         if (scr[0] > 0 && scr[1] > 0) {

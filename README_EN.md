@@ -4,10 +4,10 @@
 
 <p>
   <a href="https://github.com/Kmali233/AutoTapper/releases/latest">
-    <img src="https://img.shields.io/badge/Download-Latest%20APK%20(v2.6)-22c55e?style=for-the-badge&logo=android&logoColor=white" alt="Download Latest APK"/>
+    <img src="https://img.shields.io/badge/Download-Latest%20APK%20(v2.7)-22c55e?style=for-the-badge&logo=android&logoColor=white" alt="Download Latest APK"/>
   </a>
   <a href="https://github.com/Kmali233/AutoTapper/releases">
-    <img src="https://img.shields.io/badge/Releases-v1.0%20~%20v2.6-38bdf8?style=for-the-badge&logo=github" alt="All Releases"/>
+    <img src="https://img.shields.io/badge/Releases-v1.0%20~%20v2.7-38bdf8?style=for-the-badge&logo=github" alt="All Releases"/>
   </a>
   <img src="https://img.shields.io/badge/Android-11%2B%20(API%2030)-3DDC84?style=for-the-badge&logo=android&logoColor=white" alt="Android 11+"/>
   <img src="https://img.shields.io/badge/Root-Not%20Required-f59e0b?style=for-the-badge" alt="No Root"/>
@@ -41,8 +41,8 @@
 
 | Link | Details |
 | --- | --- |
-| [**👉 Latest Release (v2.6)**](https://github.com/Kmali233/AutoTapper/releases/latest) | Download **`AutoTapper-v2.6.apk`** under the **Assets** section |
-| [**📚 All Releases (`v1.0` ~ `v2.6`)**](https://github.com/Kmali233/AutoTapper/releases) | Full version history ordered newest-first |
+| [**👉 Latest Release (v2.7)**](https://github.com/Kmali233/AutoTapper/releases/latest) | Download **`AutoTapper-v2.7.apk`** under the **Assets** section |
+| [**📚 All Releases (`v1.0` ~ `v2.7`)**](https://github.com/Kmali233/AutoTapper/releases) | Full version history ordered newest-first |
 
 ### Requirements & Setup
 - **Android 11 (API 30)+**, **No Root required**.
@@ -75,6 +75,7 @@
 
 ## ✨ Key Features
 
+- **Custom Tactical Playbook Board**: Tap **战术 (Tactics)** on the floating bar to freeze the battlefield as a drawing canvas — tap for single clicks (select troops/deploy heroes/trigger abilities), press-and-hold for stream drops, drag for line spreads, insert `+3s Wait`, undo/clear, and replay your exact deployment sequence every battle (with optional leftover troop sweep).
 - **Smart Loot OCR Filter**: Auto-anchors onto top-left Gold & Elixir icons and extracts outlined digits via 8-connected components (immune to white snow backgrounds). Attacks only when Gold or Elixir meets your configurable threshold (default `1,000,000`), otherwise taps **Next**.
 - **Pinch-Zoom + 3-Finger Deploy + Leftover Sweep**: Zooms out the map twice before deploying, uses staggered 3-finger holds until each troop card desaturates (empty), then runs a second pass to sweep any remaining troops.
 - **Dedicated Hero Bar (2 Taps Only)**: Taps once to deploy each hero, waits a configurable delay (default `3s`), checks whether the battle already ended, then taps once to trigger abilities—never stalls past the end screen.

@@ -4,10 +4,10 @@
 
 <p>
   <a href="https://github.com/Kmali233/AutoTapper/releases/latest">
-    <img src="https://img.shields.io/badge/Download-Latest%20APK%20(v2.6)-22c55e?style=for-the-badge&logo=android&logoColor=white" alt="Download Latest APK"/>
+    <img src="https://img.shields.io/badge/Download-Latest%20APK%20(v2.7)-22c55e?style=for-the-badge&logo=android&logoColor=white" alt="Download Latest APK"/>
   </a>
   <a href="https://github.com/Kmali233/AutoTapper/releases">
-    <img src="https://img.shields.io/badge/Releases-v1.0%20~%20v2.6-38bdf8?style=for-the-badge&logo=github" alt="All Releases"/>
+    <img src="https://img.shields.io/badge/Releases-v1.0%20~%20v2.7-38bdf8?style=for-the-badge&logo=github" alt="All Releases"/>
   </a>
   <img src="https://img.shields.io/badge/Android-11%2B%20(API%2030)-3DDC84?style=for-the-badge&logo=android&logoColor=white" alt="Android 11+"/>
   <img src="https://img.shields.io/badge/Root-Not%20Required-f59e0b?style=for-the-badge" alt="No Root"/>
@@ -41,8 +41,8 @@
 
 | 下载入口 | 说明 |
 | --- | --- |
-| [**👉 最新版本直达（Latest Release · v2.6）**](https://github.com/Kmali233/AutoTapper/releases/latest) | **推荐下载**：在页面底部 `Assets` 中下载 **`AutoTapper-v2.6.apk`** |
-| [**📚 全部历史版本（All Releases）**](https://github.com/Kmali233/AutoTapper/releases) | 查看 `v1.0` → `v2.6` 完整迭代历史与各版本更新说明（最新在最上方） |
+| [**👉 最新版本直达（Latest Release · v2.7）**](https://github.com/Kmali233/AutoTapper/releases/latest) | **推荐下载**：在页面底部 `Assets` 中下载 **`AutoTapper-v2.7.apk`** |
+| [**📚 全部历史版本（All Releases）**](https://github.com/Kmali233/AutoTapper/releases) | 查看 `v1.0` → `v2.7` 完整迭代历史与各版本更新说明（最新在最上方） |
 
 ### 系统要求与权限配置
 - **系统版本**：Android 11（API 30）及以上，**无需 Root**。
@@ -113,7 +113,8 @@ flowchart LR
 | 模块 | 功能亮点 |
 | --- | --- |
 | **🐟 搜大鱼战利品 OCR** | 自动锚定左上角金币/圣水图标，8-连通域 + 黑描边滤除白雪噪点，精准识别具体数值；默认任一项 ≥ 100 万才开打，门槛与最大跳过次数均可自定义。 |
-| **🖐️ 拟人多指放兵 + 独立英雄栏** | 进场先双指捏合缩小视野 2 次；普通兵采用 40ms 交错三指连放 + 卡片变灰检测 + 全栏余兵二次补放；英雄独立成栏，只点 2 次（放下 + 开技能），绝不卡死错过回营。 |
+| **🎯 战场战术板编排（自定义排兵）** | 悬浮条点击「战术」定格当前地图铺成画板：轻点=单点选兵/放英雄、按住=长按放兵、拖动=一字划铺兵，支持 `+等3秒`、`撤回`、`清空` 与余兵自动补漏，以后每局按你的排兵顺序精准回放。 |
+| **🖐️ 拟人多指放兵 + 独立英雄栏** | 进场先双指捏合缩小视野 2 次；默认自动模式采用 40ms 交错三指连放 + 卡片变灰检测 + 全栏余兵二次补放；英雄独立成栏，只点 2 次（放下 + 开技能），绝不卡死错过回营。 |
 | **🧱 动态翻墙 · 金水双修** | 建造列表单段平滑下滑搜索校准的城墙图标模板（不怕位置变动），优先用金币升级，金币用完自动切圣水，支持自定义单次刷墙上限。 |
 | **🛡️ 三重防误花宝石护盾** | ① 升级前检测红字价格占比（`≥ 0.025` 即停）；② 确认框必须**同时识别到「确定」和「取消」**才点击，遇到宝石弹窗立刻按返回取消；③ 确认后比对资源数字像素变化，未扣费即停。 |
 | **💾 一键 ZIP 配置备份** | 通过 Android SAF 导出/导入 `AutoTapper-backup.zip`（含全部参数、脚本、校准坐标与模板 PNG），换机或卸载重装 1 秒还原。 |
@@ -148,6 +149,8 @@ AutoTapper/
 │   ├── CocBot.java            # 部落冲突核心状态机（搜鱼/放兵/英雄/刷墙）
 │   ├── ImageMatcher.java      # 纯 Java 模板匹配、红字检测与饱和度计算
 │   ├── LootReader.java        # 纯 Java 战利品图标定位与 0~9 字体 OCR
+│   ├── Playbook.java          # 自定义战术板动作序列与持久化存储
+│   ├── TacticalBoardView.java # 全屏战场战术画板（单点/长按/一字划预览）
 │   ├── Calib.java             # 校准项定义与本地模板持久化
 │   ├── BackupManager.java     # SAF ZIP 配置与模板一键备份/恢复
 │   └── ScriptParser.java      # 通用中英文自动化脚本解析器

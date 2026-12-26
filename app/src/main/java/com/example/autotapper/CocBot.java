@@ -23,12 +23,15 @@ public class CocBot {
         public final boolean lootFilter;
         public final int minLoot;
         public final int maxSkips;
+        public final boolean usePlaybook;
+        public final boolean playbookSweep;
 
         public Config(int battles, boolean walls, int maxWalls,
                       int troopSlots, int troopTimeSec,
                       int heroSlots, int heroSkillDelaySec,
                       int battleWaitSec,
-                      boolean lootFilter, int minLoot, int maxSkips) {
+                      boolean lootFilter, int minLoot, int maxSkips,
+                      boolean usePlaybook, boolean playbookSweep) {
             this.battles = Math.max(1, battles);
             this.walls = walls;
             this.maxWalls = Math.max(0, maxWalls);
@@ -40,6 +43,8 @@ public class CocBot {
             this.lootFilter = lootFilter;
             this.minLoot = Math.max(0, minLoot);
             this.maxSkips = Math.max(0, maxSkips);
+            this.usePlaybook = usePlaybook;
+            this.playbookSweep = playbookSweep;
         }
     }
 
@@ -192,8 +197,6 @@ public class CocBot {
         svc.sleepMs(500);
         if (!svc.isRunning()) return false;
 
-        // 阶段 1：普通兵种多指连放 + 余兵二次补漏检测，确保每个兵都放完
-        svc.setStatus(prefix + "多指投放兵种");
         int[] scr = svc.getScreenSize();
         int[] troopFirst = Calib.point(svc, Calib.Item.TROOP_FIRST, scr[0], scr[1]);
         int[] troopLast = Calib.point(svc, Calib.Item.TROOP_LAST, scr[0], scr[1]);
@@ -205,87 +208,122 @@ public class CocBot {
         };
 
         int k = cfg.troopSlots;
-        long troopDeadline = System.currentTimeMillis() + cfg.troopTimeSec * 1000L;
         int slotSide = Math.max(16, Math.round(0.08f * Math.min(scr[0], scr[1])));
         boolean battleAlreadyEnded = false;
 
-        // 第 1 轮：逐格连放直到变灰放空
-        for (int i = 0; i < k && svc.isRunning(); i++) {
-            if (System.currentTimeMillis() >= troopDeadline - 350L) {
-                break;
-            }
-            int[] slot = lerpPoint(troopFirst, troopLast, i, k);
-            svc.setStatus(prefix + "连放兵 " + (i + 1) + "/" + k);
-            if (deployTroopSlot(i, slot, deploys, scr, slotSide, troopDeadline, 5)) {
-                battleAlreadyEnded = true;
-                break;
-            }
-        }
-        if (!svc.isRunning()) return false;
+        java.util.List<Playbook.Action> customPlan = cfg.usePlaybook ? Playbook.load(svc) : null;
+        if (customPlan != null && !customPlan.isEmpty()) {
+            // 按用户自定义战术板编排回放
+            battleAlreadyEnded = runPlaybook(customPlan, scr, prefix);
+            if (!svc.isRunning()) return false;
 
-        // 第 2 轮：全栏补漏检测——如果还有兵格未变灰（没放完），接着补放
-        if (!battleAlreadyEnded && System.currentTimeMillis() < troopDeadline - 450L) {
-            svc.setStatus(prefix + "检测余兵补放");
-            AutoService.Shot checkShot = svc.captureSync();
-            if (checkShot != null) {
-                if (matchesNow(checkShot, Calib.Item.RETURN)) {
-                    battleAlreadyEnded = true;
-                } else {
-                    for (int i = 0; i < k && svc.isRunning(); i++) {
-                        if (System.currentTimeMillis() >= troopDeadline - 350L) {
-                            break;
-                        }
-                        int[] slot = lerpPoint(troopFirst, troopLast, i, k);
-                        int sx = Math.round((float) slot[0] * checkShot.w / Math.max(1, scr[0]));
-                        int sy = Math.round((float) slot[1] * checkShot.h / Math.max(1, scr[1]));
-                        int[] card = ImageMatcher.crop(checkShot.px, checkShot.w, checkShot.h, sx, sy, slotSide);
-                        if (ImageMatcher.avgSaturation(card) >= 18.0) {
-                            svc.setStatus(prefix + "补放余兵 " + (i + 1) + "/" + k);
-                            if (deployTroopSlot(i, slot, deploys, scr, slotSide, troopDeadline, 4)) {
-                                battleAlreadyEnded = true;
-                                break;
+            // 可选：回放完后扫一遍普通兵格，若有落点踩红区导致的余兵自动补放
+            if (!battleAlreadyEnded && cfg.playbookSweep) {
+                long sweepDeadline = System.currentTimeMillis() + 15000L;
+                svc.setStatus(prefix + "战术补漏检测");
+                AutoService.Shot checkShot = svc.captureSync();
+                if (checkShot != null) {
+                    if (matchesNow(checkShot, Calib.Item.RETURN)) {
+                        battleAlreadyEnded = true;
+                    } else {
+                        for (int i = 0; i < k && svc.isRunning(); i++) {
+                            if (System.currentTimeMillis() >= sweepDeadline - 350L) break;
+                            int[] slot = lerpPoint(troopFirst, troopLast, i, k);
+                            int sx = Math.round((float) slot[0] * checkShot.w / Math.max(1, scr[0]));
+                            int sy = Math.round((float) slot[1] * checkShot.h / Math.max(1, scr[1]));
+                            int[] card = ImageMatcher.crop(checkShot.px, checkShot.w, checkShot.h, sx, sy, slotSide);
+                            if (ImageMatcher.avgSaturation(card) >= 18.0) {
+                                svc.setStatus(prefix + "补放余兵 " + (i + 1) + "/" + k);
+                                if (deployTroopSlot(i, slot, deploys, scr, slotSide, sweepDeadline, 4)) {
+                                    battleAlreadyEnded = true;
+                                    break;
+                                }
                             }
                         }
                     }
                 }
             }
-        }
-        if (!svc.isRunning()) return false;
+        } else {
+            // 默认自动放兵：普通兵多指连放 + 余兵补放 + 独立英雄栏两次点击
+            svc.setStatus(prefix + "多指投放兵种");
+            long troopDeadline = System.currentTimeMillis() + cfg.troopTimeSec * 1000L;
 
-        // 阶段 2：英雄栏（每个英雄只操作两次：第 1 次点选放下，等几秒后第 2 次点头像开技能）
-        if (!battleAlreadyEnded && cfg.heroSlots > 0) {
-            int[] heroFirst = Calib.point(svc, Calib.Item.HERO_FIRST, scr[0], scr[1]);
-            int[] heroLast = Calib.point(svc, Calib.Item.HERO_LAST, scr[0], scr[1]);
-            int hCount = cfg.heroSlots;
-
-            svc.setStatus(prefix + "放下英雄");
-            for (int h = 0; h < hCount && svc.isRunning(); h++) {
-                int[] heroSlot = lerpPoint(heroFirst, heroLast, h, hCount);
-                svc.tap(heroSlot[0], heroSlot[1]);
-                svc.sleepMs(180);
-                if (!svc.isRunning()) return false;
-
-                int[] dp = deploys[h % deploys.length];
-                int dx = clamp(dp[0] + random.nextInt(21) - 10, 0, scr[0] - 1);
-                int dy = clamp(dp[1] + random.nextInt(21) - 10, 0, scr[1] - 1);
-                svc.tap(dx, dy);
-                svc.sleepMs(180);
+            for (int i = 0; i < k && svc.isRunning(); i++) {
+                if (System.currentTimeMillis() >= troopDeadline - 350L) {
+                    break;
+                }
+                int[] slot = lerpPoint(troopFirst, troopLast, i, k);
+                svc.setStatus(prefix + "连放兵 " + (i + 1) + "/" + k);
+                if (deployTroopSlot(i, slot, deploys, scr, slotSide, troopDeadline, 5)) {
+                    battleAlreadyEnded = true;
+                    break;
+                }
             }
             if (!svc.isRunning()) return false;
 
-            svc.setStatus(prefix + "等待开技能");
-            svc.sleepMs(cfg.heroSkillDelaySec * 1000L);
+            if (!battleAlreadyEnded && System.currentTimeMillis() < troopDeadline - 450L) {
+                svc.setStatus(prefix + "检测余兵补放");
+                AutoService.Shot checkShot = svc.captureSync();
+                if (checkShot != null) {
+                    if (matchesNow(checkShot, Calib.Item.RETURN)) {
+                        battleAlreadyEnded = true;
+                    } else {
+                        for (int i = 0; i < k && svc.isRunning(); i++) {
+                            if (System.currentTimeMillis() >= troopDeadline - 350L) {
+                                break;
+                            }
+                            int[] slot = lerpPoint(troopFirst, troopLast, i, k);
+                            int sx = Math.round((float) slot[0] * checkShot.w / Math.max(1, scr[0]));
+                            int sy = Math.round((float) slot[1] * checkShot.h / Math.max(1, scr[1]));
+                            int[] card = ImageMatcher.crop(checkShot.px, checkShot.w, checkShot.h, sx, sy, slotSide);
+                            if (ImageMatcher.avgSaturation(card) >= 18.0) {
+                                svc.setStatus(prefix + "补放余兵 " + (i + 1) + "/" + k);
+                                if (deployTroopSlot(i, slot, deploys, scr, slotSide, troopDeadline, 4)) {
+                                    battleAlreadyEnded = true;
+                                    break;
+                                }
+                            }
+                        }
+                    }
+                }
+            }
             if (!svc.isRunning()) return false;
 
-            AutoService.Shot preSkillShot = svc.captureSync();
-            if (preSkillShot != null && matchesNow(preSkillShot, Calib.Item.RETURN)) {
-                battleAlreadyEnded = true;
-            } else {
-                svc.setStatus(prefix + "释放英雄技能");
+            // 英雄栏（每个英雄只操作两次：第 1 次点选放下，等几秒后第 2 次点头像开技能）
+            if (!battleAlreadyEnded && cfg.heroSlots > 0) {
+                int[] heroFirst = Calib.point(svc, Calib.Item.HERO_FIRST, scr[0], scr[1]);
+                int[] heroLast = Calib.point(svc, Calib.Item.HERO_LAST, scr[0], scr[1]);
+                int hCount = cfg.heroSlots;
+
+                svc.setStatus(prefix + "放下英雄");
                 for (int h = 0; h < hCount && svc.isRunning(); h++) {
                     int[] heroSlot = lerpPoint(heroFirst, heroLast, h, hCount);
                     svc.tap(heroSlot[0], heroSlot[1]);
-                    svc.sleepMs(220);
+                    svc.sleepMs(180);
+                    if (!svc.isRunning()) return false;
+
+                    int[] dp = deploys[h % deploys.length];
+                    int dx = clamp(dp[0] + random.nextInt(21) - 10, 0, scr[0] - 1);
+                    int dy = clamp(dp[1] + random.nextInt(21) - 10, 0, scr[1] - 1);
+                    svc.tap(dx, dy);
+                    svc.sleepMs(180);
+                }
+                if (!svc.isRunning()) return false;
+
+                svc.setStatus(prefix + "等待开技能");
+                svc.sleepMs(cfg.heroSkillDelaySec * 1000L);
+                if (!svc.isRunning()) return false;
+
+                AutoService.Shot preSkillShot = svc.captureSync();
+                if (preSkillShot != null && matchesNow(preSkillShot, Calib.Item.RETURN)) {
+                    battleAlreadyEnded = true;
+                } else {
+                    svc.setStatus(prefix + "释放英雄技能");
+                    for (int h = 0; h < hCount && svc.isRunning(); h++) {
+                        int[] heroSlot = lerpPoint(heroFirst, heroLast, h, hCount);
+                        svc.tap(heroSlot[0], heroSlot[1]);
+                        svc.sleepMs(220);
+                    }
                 }
             }
         }
@@ -482,6 +520,49 @@ public class CocBot {
             }
         }
         fail("未识别到大厅，已停止");
+        return false;
+    }
+
+    private boolean runPlaybook(java.util.List<Playbook.Action> actions, int[] scr, String prefix) {
+        int total = actions.size();
+        for (int i = 0; i < total && svc.isRunning(); i++) {
+            Playbook.Action a = actions.get(i);
+            svc.setStatus(prefix + "战术 " + (i + 1) + "/" + total);
+            switch (a.kind) {
+                case TAP: {
+                    int x = clamp(Math.round(a.fx1 * scr[0]), 0, scr[0] - 1);
+                    int y = clamp(Math.round(a.fy1 * scr[1]), 0, scr[1] - 1);
+                    svc.tap(x, y);
+                    svc.sleepMs(200);
+                    break;
+                }
+                case PRESS: {
+                    int x = clamp(Math.round(a.fx1 * scr[0]) + random.nextInt(13) - 6, 0, scr[0] - 1);
+                    int y = clamp(Math.round(a.fy1 * scr[1]) + random.nextInt(13) - 6, 0, scr[1] - 1);
+                    svc.press(x, y, a.durMs);
+                    svc.sleepMs(200);
+                    break;
+                }
+                case LINE: {
+                    int x1 = clamp(Math.round(a.fx1 * scr[0]) + random.nextInt(11) - 5, 0, scr[0] - 1);
+                    int y1 = clamp(Math.round(a.fy1 * scr[1]) + random.nextInt(11) - 5, 0, scr[1] - 1);
+                    int x2 = clamp(Math.round(a.fx2 * scr[0]) + random.nextInt(11) - 5, 0, scr[0] - 1);
+                    int y2 = clamp(Math.round(a.fy2 * scr[1]) + random.nextInt(11) - 5, 0, scr[1] - 1);
+                    svc.swipe(x1, y1, x2, y2, a.durMs);
+                    svc.sleepMs(200);
+                    break;
+                }
+                case WAIT: {
+                    svc.sleepMs(a.durMs);
+                    if (!svc.isRunning()) return false;
+                    AutoService.Shot shot = svc.captureSync();
+                    if (shot != null && matchesNow(shot, Calib.Item.RETURN)) {
+                        return true;
+                    }
+                    break;
+                }
+            }
+        }
         return false;
     }
 

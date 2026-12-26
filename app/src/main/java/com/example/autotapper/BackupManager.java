@@ -25,6 +25,7 @@ public class BackupManager {
 
     private static final String ENTRY_CFG = "cfg.properties";
     private static final String ENTRY_CALIB = "calib.properties";
+    private static final String ENTRY_PLAYBOOK = "playbook.properties";
     private static final String CALIB_PREFS = "calib";
 
     public static int exportToUri(Context ctx, Uri uri) throws IOException {
@@ -36,6 +37,7 @@ public class BackupManager {
         try (ZipOutputStream zos = new ZipOutputStream(rawOut)) {
             writePrefsEntry(zos, ENTRY_CFG, ctx.getSharedPreferences(MainActivity.PREFS_NAME, Context.MODE_PRIVATE));
             writePrefsEntry(zos, ENTRY_CALIB, ctx.getSharedPreferences(CALIB_PREFS, Context.MODE_PRIVATE));
+            writePrefsEntry(zos, ENTRY_PLAYBOOK, ctx.getSharedPreferences(Playbook.PREFS_NAME, Context.MODE_PRIVATE));
 
             File filesDir = ctx.getFilesDir();
             File[] files = filesDir.listFiles();
@@ -76,6 +78,7 @@ public class BackupManager {
 
         byte[] cfgBytes = null;
         byte[] calibBytes = null;
+        byte[] playbookBytes = null;
 
         // 第一遍校验并读取到内存（或直接写临时），确保无效文件不会破坏现有配置
         java.util.LinkedHashMap<String, byte[]> patches = new java.util.LinkedHashMap<>();
@@ -93,6 +96,8 @@ public class BackupManager {
                 } else if (ENTRY_CALIB.equals(name)) {
                     calibBytes = readAllBytes(zis);
                     foundAnyPrefs = true;
+                } else if (ENTRY_PLAYBOOK.equals(name)) {
+                    playbookBytes = readAllBytes(zis);
                 } else if (isSafeTemplateName(name)) {
                     patches.put(name, readAllBytes(zis));
                 }
@@ -109,6 +114,9 @@ public class BackupManager {
         }
         if (calibBytes != null) {
             restorePrefs(ctx.getSharedPreferences(CALIB_PREFS, Context.MODE_PRIVATE), calibBytes);
+        }
+        if (playbookBytes != null) {
+            restorePrefs(ctx.getSharedPreferences(Playbook.PREFS_NAME, Context.MODE_PRIVATE), playbookBytes);
         }
 
         if (existing != null) {

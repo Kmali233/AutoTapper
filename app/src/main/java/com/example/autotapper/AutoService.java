@@ -67,6 +67,7 @@ public class AutoService extends AccessibilityService {
     private Button toggleBtn;
     private Button pickBtn;
     private Button calibBtn;
+    private Button tacticBtn;
     private TextView statusText;
 
     private volatile int panelX = 0;
@@ -76,6 +77,8 @@ public class AutoService extends AccessibilityService {
 
     private View pickerView;
     private View calibMenuView;
+    private View tacticalOverlayView;
+    private Bitmap tacticalBgBitmap;
     private String lastTestResult = null;
 
     private volatile boolean running = false;
@@ -235,6 +238,19 @@ public class AutoService extends AccessibilityService {
         });
         panelView.addView(calibBtn, calibGap);
 
+        // 战术板
+        tacticBtn = createPanelButton("战术", 0xFF7C3AED);
+        LinearLayout.LayoutParams tacticGap = new LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.WRAP_CONTENT,
+                LinearLayout.LayoutParams.WRAP_CONTENT);
+        tacticGap.leftMargin = dp(4);
+        tacticBtn.setOnClickListener(v -> {
+            if (!running) {
+                openTacticalBoard();
+            }
+        });
+        panelView.addView(tacticBtn, tacticGap);
+
         // 状态文字
         statusText = new TextView(this);
         statusText.setText("就绪");
@@ -351,11 +367,14 @@ public class AutoService extends AccessibilityService {
                 prefs.getInt(MainActivity.KEY_COC_BATTLE_WAIT, 240),
                 prefs.getBoolean(MainActivity.KEY_COC_LOOT_FILTER, true),
                 prefs.getInt(MainActivity.KEY_COC_LOOT_MIN_WAN, 100) * 10000,
-                prefs.getInt(MainActivity.KEY_COC_MAX_SKIPS, 50)
+                prefs.getInt(MainActivity.KEY_COC_MAX_SKIPS, 50),
+                prefs.getBoolean(MainActivity.KEY_COC_USE_PLAYBOOK, false),
+                prefs.getBoolean(MainActivity.KEY_COC_PLAYBOOK_SWEEP, true)
         );
 
         removePicker();
         removeCalibMenu();
+        removeTacticalBoard();
         running = true;
         updatePanelState(true, "启动中...");
 
@@ -459,6 +478,10 @@ public class AutoService extends AccessibilityService {
         if (calibBtn != null) {
             calibBtn.setEnabled(!isRunning);
             calibBtn.setAlpha(isRunning ? 0.45f : 1.0f);
+        }
+        if (tacticBtn != null) {
+            tacticBtn.setEnabled(!isRunning);
+            tacticBtn.setAlpha(isRunning ? 0.45f : 1.0f);
         }
         if (statusText != null) {
             statusText.setText(status);
@@ -1152,9 +1175,152 @@ public class AutoService extends AccessibilityService {
         }
     }
 
+    // ---- Tactical Playbook Board ----
+
+    private void openTacticalBoard() {
+        if (windowManager == null || running) {
+            return;
+        }
+        removeCalibMenu();
+        removePicker();
+        removeTacticalBoard();
+
+        if (panelView != null) {
+            panelView.setVisibility(View.INVISIBLE);
+        }
+        mainHandler.postDelayed(() -> {
+            if (running) {
+                if (panelView != null) panelView.setVisibility(View.VISIBLE);
+                return;
+            }
+            captureAsync(bmp -> {
+                if (bmp == null) {
+                    if (panelView != null) panelView.setVisibility(View.VISIBLE);
+                    Toast.makeText(this, "截图失败，请重试", Toast.LENGTH_SHORT).show();
+                    return;
+                }
+                showTacticalBoardOverlay(bmp);
+            });
+        }, 320);
+    }
+
+    private void showTacticalBoardOverlay(Bitmap bgBmp) {
+        if (windowManager == null || running) {
+            bgBmp.recycle();
+            if (panelView != null) panelView.setVisibility(View.VISIBLE);
+            return;
+        }
+        tacticalBgBitmap = bgBmp;
+
+        FrameLayout root = new FrameLayout(this);
+        List<Playbook.Action> existing = Playbook.load(this);
+
+        TextView infoText = new TextView(this);
+        infoText.setTextColor(Color.WHITE);
+        infoText.setTextSize(12);
+        infoText.setTypeface(Typeface.DEFAULT_BOLD);
+        infoText.setText("战术板(" + existing.size() + "步)");
+        infoText.setPadding(dp(4), 0, dp(6), 0);
+
+        TacticalBoardView boardView = new TacticalBoardView(this, bgBmp, existing, (count, summary) -> {
+            infoText.setText("战术板(" + count + "步) " + summary);
+        });
+        root.addView(boardView, new FrameLayout.LayoutParams(
+                FrameLayout.LayoutParams.MATCH_PARENT,
+                FrameLayout.LayoutParams.MATCH_PARENT));
+
+        LinearLayout toolbar = new LinearLayout(this);
+        toolbar.setOrientation(LinearLayout.HORIZONTAL);
+        toolbar.setGravity(Gravity.CENTER_VERTICAL);
+        toolbar.setPadding(dp(8), dp(5), dp(8), dp(5));
+        GradientDrawable tbBg = new GradientDrawable();
+        tbBg.setColor(0xE60F172A);
+        tbBg.setCornerRadius(dp(10));
+        tbBg.setStroke(dp(1), 0xFF38BDF8);
+        toolbar.setBackground(tbBg);
+
+        toolbar.addView(infoText);
+
+        LinearLayout.LayoutParams btnGap = new LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.WRAP_CONTENT,
+                LinearLayout.LayoutParams.WRAP_CONTENT);
+        btnGap.leftMargin = dp(4);
+
+        Button waitBtn = createPanelButton("+等3秒", 0xFF0284C7);
+        waitBtn.setOnClickListener(v -> {
+            boardView.addWaitStep(3000);
+            Toast.makeText(this, "已插入：等待 3 秒", Toast.LENGTH_SHORT).show();
+        });
+        toolbar.addView(waitBtn, btnGap);
+
+        Button undoBtn = createPanelButton("撤回", 0xFFD97706);
+        undoBtn.setOnClickListener(v -> boardView.undo());
+        toolbar.addView(undoBtn, btnGap);
+
+        Button clearBtn = createPanelButton("清空", 0xFF64748B);
+        clearBtn.setOnClickListener(v -> boardView.clearAll());
+        toolbar.addView(clearBtn, btnGap);
+
+        Button saveBtn = createPanelButton("保存", 0xFF16A34A);
+        saveBtn.setOnClickListener(v -> {
+            List<Playbook.Action> acts = boardView.getActions();
+            Playbook.save(this, acts);
+            SharedPreferences prefs = getSharedPreferences(MainActivity.PREFS_NAME, MODE_PRIVATE);
+            if (!acts.isEmpty()) {
+                prefs.edit().putBoolean(MainActivity.KEY_COC_USE_PLAYBOOK, true).apply();
+                Toast.makeText(this, "战术已保存（共 " + acts.size() + " 步），已自动启用！", Toast.LENGTH_LONG).show();
+            } else {
+                prefs.edit().putBoolean(MainActivity.KEY_COC_USE_PLAYBOOK, false).apply();
+                Toast.makeText(this, "战术已清空，已切回默认自动放兵", Toast.LENGTH_SHORT).show();
+            }
+            removeTacticalBoard();
+        });
+        toolbar.addView(saveBtn, btnGap);
+
+        Button cancelBtn = createPanelButton("取消", 0xFF475569);
+        cancelBtn.setOnClickListener(v -> removeTacticalBoard());
+        toolbar.addView(cancelBtn, btnGap);
+
+        FrameLayout.LayoutParams tbLp = new FrameLayout.LayoutParams(
+                FrameLayout.LayoutParams.WRAP_CONTENT,
+                FrameLayout.LayoutParams.WRAP_CONTENT,
+                Gravity.TOP | Gravity.CENTER_HORIZONTAL);
+        tbLp.topMargin = dp(6);
+        root.addView(toolbar, tbLp);
+
+        tacticalOverlayView = root;
+        try {
+            windowManager.addView(tacticalOverlayView, createFullScreenOverlayParams());
+        } catch (Exception e) {
+            Log.e(TAG, "Failed to show tactical board", e);
+            removeTacticalBoard();
+        }
+    }
+
+    private void removeTacticalBoard() {
+        if (windowManager != null && tacticalOverlayView != null) {
+            try {
+                windowManager.removeView(tacticalOverlayView);
+            } catch (Exception e) {
+                Log.w(TAG, "removeTacticalBoard failed", e);
+            }
+            tacticalOverlayView = null;
+        }
+        if (tacticalBgBitmap != null) {
+            if (!tacticalBgBitmap.isRecycled()) {
+                tacticalBgBitmap.recycle();
+            }
+            tacticalBgBitmap = null;
+        }
+        if (panelView != null) {
+            panelView.setVisibility(View.VISIBLE);
+        }
+    }
+
     private void removeOverlays() {
         removePicker();
         removeCalibMenu();
+        removeTacticalBoard();
         if (windowManager != null && panelView != null) {
             try {
                 windowManager.removeView(panelView);
@@ -1166,6 +1332,7 @@ public class AutoService extends AccessibilityService {
             toggleBtn = null;
             pickBtn = null;
             calibBtn = null;
+            tacticBtn = null;
             statusText = null;
         }
     }
