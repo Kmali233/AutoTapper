@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">自动助手</string>
+    <string name="acc_desc">用于模拟点击和拖动，执行你编写的自动脚本</string>
+</resources>

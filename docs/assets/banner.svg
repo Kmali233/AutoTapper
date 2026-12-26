@@ -1,0 +1,75 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="960" height="240" viewBox="0 0 960 240">
+  <defs>
+    <linearGradient id="bg" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#0f172a"/>
+      <stop offset="50%" stop-color="#1e293b"/>
+      <stop offset="100%" stop-color="#0f2942"/>
+    </linearGradient>
+    <linearGradient id="accent" x1="0%" y1="0%" x2="100%" y2="0%">
+      <stop offset="0%" stop-color="#38bdf8"/>
+      <stop offset="50%" stop-color="#4ade80"/>
+      <stop offset="100%" stop-color="#facc15"/>
+    </linearGradient>
+    <linearGradient id="glow" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#38bdf8" stop-opacity="0.28"/>
+      <stop offset="100%" stop-color="#4ade80" stop-opacity="0.0"/>
+    </linearGradient>
+  </defs>
+
+  <rect width="960" height="240" rx="18" fill="url(#bg)"/>
+  <circle cx="840" cy="40" r="140" fill="url(#glow)"/>
+  <circle cx="110" cy="210" r="110" fill="url(#glow)"/>
+
+  <!-- Animated pulse dots -->
+  <circle cx="875" cy="54" r="5" fill="#4ade80">
+    <animate attributeName="opacity" values="1;0.2;1" dur="2.2s" repeatCount="indefinite"/>
+  </circle>
+  <circle cx="895" cy="54" r="5" fill="#38bdf8">
+    <animate attributeName="opacity" values="0.2;1;0.2" dur="2.2s" repeatCount="indefinite"/>
+  </circle>
+  <circle cx="915" cy="54" r="5" fill="#facc15">
+    <animate attributeName="opacity" values="0.6;1;0.2;0.6" dur="2.2s" repeatCount="indefinite"/>
+  </circle>
+
+  <!-- App Icon Badge -->
+  <g transform="translate(52, 54)">
+    <rect width="84" height="84" rx="20" fill="#1e3a5f" stroke="url(#accent)" stroke-width="2.5"/>
+    <polygon points="32,24 62,42 32,60" fill="#4ade80"/>
+    <circle cx="62" cy="22" r="7" fill="#facc15">
+      <animate attributeName="r" values="6;8;6" dur="1.8s" repeatCount="indefinite"/>
+    </circle>
+  </g>
+
+  <!-- Title & Subtitle -->
+  <text x="158" y="92" font-family="Segoe UI, PingFang SC, Microsoft YaHei, sans-serif" font-size="40" font-weight="800" fill="#f8fafc">AutoTapper</text>
+  <text x="394" y="92" font-family="Segoe UI, PingFang SC, Microsoft YaHei, sans-serif" font-size="28" font-weight="600" fill="#94a3b8">· 自动助手</text>
+  <rect x="158" y="106" width="420" height="3.5" rx="2" fill="url(#accent)"/>
+
+  <text x="158" y="138" font-family="Segoe UI, PingFang SC, Microsoft YaHei, sans-serif" font-size="16" fill="#cbd5e1">
+    免 Root 安卓无障碍自动化 · 部落冲突搜大鱼 / 多指放兵 / 智能刷墙
+  </text>
+  <text x="158" y="162" font-family="Segoe UI, sans-serif" font-size="13.5" fill="#94a3b8">
+    Zero-Root Android Accessibility Automation · Clash of Clans Smart Loot Filter, Multi-Finger Deploy &amp; Safe Wall Upgrader
+  </text>
+
+  <!-- Feature Pills -->
+  <g font-family="Segoe UI, PingFang SC, sans-serif" font-size="12" font-weight="600">
+    <rect x="52" y="186" width="124" height="28" rx="14" fill="#0ea5e9" fill-opacity="0.2" stroke="#38bdf8" stroke-opacity="0.6"/>
+    <text x="114" y="204" text-anchor="middle" fill="#7dd3fc">Android 11+ No-Root</text>
+
+    <rect x="188" y="186" width="142" height="28" rx="14" fill="#22c55e" fill-opacity="0.2" stroke="#4ade80" stroke-opacity="0.6"/>
+    <text x="259" y="204" text-anchor="middle" fill="#86efac">OCR Loot Filter 搜大鱼</text>
+
+    <rect x="342" y="186" width="146" height="28" rx="14" fill="#eab308" fill-opacity="0.2" stroke="#facc15" stroke-opacity="0.6"/>
+    <text x="415" y="204" text-anchor="middle" fill="#fde047">3-Finger Deploy 多指放兵</text>
+
+    <rect x="500" y="186" width="150" height="28" rx="14" fill="#a855f7" fill-opacity="0.2" stroke="#c084fc" stroke-opacity="0.6"/>
+    <text x="575" y="204" text-anchor="middle" fill="#e9d5ff">Gold → Elixir 刷墙护盾</text>
+
+    <rect x="662" y="186" width="136" height="28" rx="14" fill="#f97316" fill-opacity="0.2" stroke="#fb923c" stroke-opacity="0.6"/>
+    <text x="730" y="204" text-anchor="middle" fill="#fdba74">ZIP Backup 一键备份</text>
+
+    <rect x="810" y="186" width="98" height="28" rx="14" fill="#334155" stroke="#64748b"/>
+    <text x="859" y="204" text-anchor="middle" fill="#e2e8f0">v2.6 Latest</text>
+  </g>
+</svg>
