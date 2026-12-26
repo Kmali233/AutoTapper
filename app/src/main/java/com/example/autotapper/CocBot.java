@@ -90,9 +90,15 @@ public class CocBot {
         svc.setStatus(prefix + "点击战斗");
         tapItem(Calib.Item.LOBBY_BATTLE);
 
-        if (!waitFor(Calib.Item.SEARCH, 8000, 800)) {
-            fail("未识别到搜索对手按钮，已停止");
-            return false;
+        if (!waitFor(Calib.Item.SEARCH, 5500, 800)) {
+            // 若刚完成 5 星胜利奖励，点左下角宝箱可能先弹领奖或需再点一次进入战斗面板
+            if (!svc.isRunning()) return false;
+            svc.setStatus(prefix + "补点战斗按钮");
+            tapItem(Calib.Item.LOBBY_BATTLE);
+            if (!waitFor(Calib.Item.SEARCH, 7000, 800)) {
+                fail("未识别到搜索对手按钮，已停止");
+                return false;
+            }
         }
         humanSleep(300, 800);
         if (!svc.isRunning()) return false;
@@ -341,7 +347,7 @@ public class CocBot {
         svc.setStatus(prefix + "点击回营");
         tapItem(Calib.Item.RETURN);
 
-        if (!waitFor(Calib.Item.LOBBY_BATTLE, 20000, 1000)) {
+        if (!waitForLobby(20000, 1000)) {
             fail("回营后未识别到大厅，已停止");
             return false;
         }
@@ -505,7 +511,7 @@ public class CocBot {
     }
 
     private boolean ensureLobby() {
-        if (waitFor(Calib.Item.LOBBY_BATTLE, 15000, 1000)) {
+        if (waitForLobby(15000, 1000)) {
             return true;
         }
         if (!svc.isRunning()) {
@@ -515,11 +521,43 @@ public class CocBot {
         if (shot != null && matchesNow(shot, Calib.Item.RETURN)) {
             svc.setStatus("检测到结算页，点击回营");
             tapItem(Calib.Item.RETURN);
-            if (waitFor(Calib.Item.LOBBY_BATTLE, 20000, 1000)) {
+            if (waitForLobby(20000, 1000)) {
                 return true;
             }
         }
         fail("未识别到大厅，已停止");
+        return false;
+    }
+
+    private boolean isLobbyShot(AutoService.Shot shot) {
+        if (shot == null) {
+            return false;
+        }
+        if (matchesNow(shot, Calib.Item.LOBBY_BATTLE)) {
+            return true;
+        }
+        // 兼容 5 星胜利之星奖励宝箱/活动图标变化：大厅左右下角「战斗」「建造」均为亮金黄色按钮
+        int side = Math.max(24, Math.round(0.12f * Math.min(shot.w, shot.h)));
+        int[] battlePt = Calib.point(svc, Calib.Item.LOBBY_BATTLE, shot.w, shot.h);
+        int[] buildPt = Calib.point(svc, Calib.Item.BUILD, shot.w, shot.h);
+        double ly = ImageMatcher.yellowRatio(shot.px, shot.w, shot.h, battlePt[0], battlePt[1], side);
+        double ry = ImageMatcher.yellowRatio(shot.px, shot.w, shot.h, buildPt[0], buildPt[1], side);
+        Log.d(TAG, "isLobbyShot yellow fallback ly=" + ly + " ry=" + ry);
+        return ly >= 0.18 && ry >= 0.20;
+    }
+
+    private boolean waitForLobby(long timeoutMs, long pollMs) {
+        long deadline = System.currentTimeMillis() + timeoutMs;
+        while (svc.isRunning()) {
+            AutoService.Shot shot = svc.captureSync();
+            if (isLobbyShot(shot)) {
+                return true;
+            }
+            if (System.currentTimeMillis() >= deadline) {
+                break;
+            }
+            svc.sleepMs(pollMs);
+        }
         return false;
     }
 

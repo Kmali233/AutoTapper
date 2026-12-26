@@ -1207,6 +1207,16 @@ public class AutoService extends AccessibilityService {
                             patch.px, patch.w, patch.h,
                             pt[0], pt[1], 8);
                     boolean ok = sc <= CocBot.MATCH;
+                    if (!ok && item == Calib.Item.LOBBY_BATTLE) {
+                        int ySide = Math.max(24, Math.round(0.12f * Math.min(shot.w, shot.h)));
+                        int[] buildPt = Calib.point(this, Calib.Item.BUILD, shot.w, shot.h);
+                        double ly = ImageMatcher.yellowRatio(shot.px, shot.w, shot.h, pt[0], pt[1], ySide);
+                        double ry = ImageMatcher.yellowRatio(shot.px, shot.w, shot.h, buildPt[0], buildPt[1], ySide);
+                        if (ly >= 0.18 && ry >= 0.20) {
+                            sb.append(item.label).append(" 双黄大厅✓");
+                            continue;
+                        }
+                    }
                     sb.append(item.label).append(" ").append(Math.round(sc))
                             .append(ok ? " ✓" : " ✗");
                 }

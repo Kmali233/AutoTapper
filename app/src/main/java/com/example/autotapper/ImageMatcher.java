@@ -145,6 +145,28 @@ public class ImageMatcher {
         return total == 0 ? 0.0 : (double) redCount / total;
     }
 
+    public static double yellowRatio(int[] px, int w, int h, int cx, int cy, int side) {
+        int s = Math.max(1, Math.min(side, Math.min(w, h)));
+        int left = clamp(cx - s / 2, 0, w - s);
+        int top = clamp(cy - s / 2, 0, h - s);
+        int yellowCount = 0;
+        int total = 0;
+        for (int y = 0; y < s; y += 2) {
+            int row = (top + y) * w + left;
+            for (int x = 0; x < s; x += 2) {
+                int c = px[row + x];
+                int r = (c >> 16) & 0xFF;
+                int g = (c >> 8) & 0xFF;
+                int b = c & 0xFF;
+                if (r > 205 && g > 155 && b < 115 && (r - b) > 105) {
+                    yellowCount++;
+                }
+                total++;
+            }
+        }
+        return total == 0 ? 0.0 : (double) yellowCount / total;
+    }
+
     public static double regionDiff(int[] a, int[] b) {
         if (a == null || b == null || a.length == 0 || a.length != b.length) {
             return 255.0;
