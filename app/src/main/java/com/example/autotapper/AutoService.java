@@ -63,12 +63,15 @@ public class AutoService extends AccessibilityService {
     private final Random random = new Random();
 
     private LinearLayout panelView;
+    private LinearLayout expandedRow;
+    private TextView miniBubble;
     private WindowManager.LayoutParams panelParams;
     private Button toggleBtn;
     private Button pickBtn;
     private Button calibBtn;
     private Button tacticBtn;
     private TextView statusText;
+    private boolean panelCollapsed = false;
 
     private volatile int panelX = 0;
     private volatile int panelY = 0;
@@ -142,14 +145,19 @@ public class AutoService extends AccessibilityService {
         panelView = new LinearLayout(this);
         panelView.setOrientation(LinearLayout.HORIZONTAL);
         panelView.setGravity(Gravity.CENTER_VERTICAL);
-        int padH = dp(6);
+
+        // ---- 展开态工具栏 ----
+        expandedRow = new LinearLayout(this);
+        expandedRow.setOrientation(LinearLayout.HORIZONTAL);
+        expandedRow.setGravity(Gravity.CENTER_VERTICAL);
+        int padH = dp(5);
         int padV = dp(4);
-        panelView.setPadding(padH, padV, padH, padV);
+        expandedRow.setPadding(padH, padV, padH, padV);
 
         GradientDrawable bg = new GradientDrawable();
         bg.setColor(0xCC222222);
         bg.setCornerRadius(dp(10));
-        panelView.setBackground(bg);
+        expandedRow.setBackground(bg);
 
         // 拖动手柄
         TextView handle = new TextView(this);
@@ -157,7 +165,7 @@ public class AutoService extends AccessibilityService {
         handle.setTextColor(Color.LTGRAY);
         handle.setTextSize(17);
         handle.setGravity(Gravity.CENTER);
-        handle.setPadding(dp(6), dp(2), dp(8), dp(2));
+        handle.setPadding(dp(5), dp(2), dp(6), dp(2));
         handle.setOnTouchListener(new View.OnTouchListener() {
             private int startX;
             private int startY;
@@ -188,18 +196,27 @@ public class AutoService extends AccessibilityService {
                         }
                         return true;
                     case MotionEvent.ACTION_UP:
-                        getSharedPreferences(MainActivity.PREFS_NAME, MODE_PRIVATE)
-                                .edit()
-                                .putInt(KEY_PANEL_X, panelParams.x)
-                                .putInt(KEY_PANEL_Y, panelParams.y)
-                                .apply();
+                        savePanelPos();
                         return true;
                     default:
                         return false;
                 }
             }
         });
-        panelView.addView(handle);
+        expandedRow.addView(handle);
+
+        // 收起按钮
+        Button collapseBtn = createPanelButton("收", 0xFF475569);
+        collapseBtn.setMinWidth(dp(34));
+        collapseBtn.setMinimumWidth(dp(34));
+        collapseBtn.setPadding(dp(6), dp(2), dp(6), dp(2));
+        collapseBtn.setOnClickListener(v -> setPanelCollapsed(true));
+        expandedRow.addView(collapseBtn);
+
+        LinearLayout.LayoutParams btnGap = new LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.WRAP_CONTENT,
+                LinearLayout.LayoutParams.WRAP_CONTENT);
+        btnGap.leftMargin = dp(4);
 
         // 开始 / 停止
         toggleBtn = createPanelButton("▶ 开始", 0xFF2E7D32);
@@ -210,20 +227,20 @@ public class AutoService extends AccessibilityService {
                 startAction();
             }
         });
-        panelView.addView(toggleBtn);
+        expandedRow.addView(toggleBtn, btnGap);
 
         // 取点
         pickBtn = createPanelButton("取点", 0xFF1565C0);
-        LinearLayout.LayoutParams btnGap = new LinearLayout.LayoutParams(
+        LinearLayout.LayoutParams pickGap = new LinearLayout.LayoutParams(
                 LinearLayout.LayoutParams.WRAP_CONTENT,
                 LinearLayout.LayoutParams.WRAP_CONTENT);
-        btnGap.leftMargin = dp(4);
+        pickGap.leftMargin = dp(4);
         pickBtn.setOnClickListener(v -> {
             if (!running) {
                 showClipboardPicker();
             }
         });
-        panelView.addView(pickBtn, btnGap);
+        expandedRow.addView(pickBtn, pickGap);
 
         // 校准
         calibBtn = createPanelButton("校准", 0xFFEF6C00);
@@ -236,7 +253,7 @@ public class AutoService extends AccessibilityService {
                 showCalibMenu();
             }
         });
-        panelView.addView(calibBtn, calibGap);
+        expandedRow.addView(calibBtn, calibGap);
 
         // 战术板
         tacticBtn = createPanelButton("战术", 0xFF7C3AED);
@@ -249,17 +266,83 @@ public class AutoService extends AccessibilityService {
                 openTacticalBoard();
             }
         });
-        panelView.addView(tacticBtn, tacticGap);
+        expandedRow.addView(tacticBtn, tacticGap);
 
         // 状态文字
         statusText = new TextView(this);
         statusText.setText("就绪");
         statusText.setTextColor(Color.WHITE);
         statusText.setTextSize(11);
-        statusText.setMaxWidth(dp(160));
+        statusText.setMaxWidth(dp(150));
         statusText.setSingleLine(true);
         statusText.setPadding(dp(6), 0, dp(4), 0);
-        panelView.addView(statusText);
+        expandedRow.addView(statusText);
+
+        panelView.addView(expandedRow);
+
+        // ---- 收起态迷你胶囊（支持拖动贴边 + 轻点展开） ----
+        miniBubble = new TextView(this);
+        miniBubble.setText("☰");
+        miniBubble.setTextColor(Color.WHITE);
+        miniBubble.setTextSize(15);
+        miniBubble.setTypeface(Typeface.DEFAULT_BOLD);
+        miniBubble.setGravity(Gravity.CENTER);
+        miniBubble.setMinWidth(dp(38));
+        miniBubble.setMinHeight(dp(34));
+        miniBubble.setPadding(dp(10), dp(4), dp(10), dp(4));
+        updateMiniBubbleAppearance(false);
+        miniBubble.setVisibility(View.GONE);
+        miniBubble.setOnTouchListener(new View.OnTouchListener() {
+            private int startX;
+            private int startY;
+            private float touchStartX;
+            private float touchStartY;
+            private boolean dragged;
+
+            @Override
+            public boolean onTouch(View v, MotionEvent event) {
+                if (panelParams == null || windowManager == null) {
+                    return false;
+                }
+                switch (event.getAction()) {
+                    case MotionEvent.ACTION_DOWN:
+                        startX = panelParams.x;
+                        startY = panelParams.y;
+                        touchStartX = event.getRawX();
+                        touchStartY = event.getRawY();
+                        dragged = false;
+                        return true;
+                    case MotionEvent.ACTION_MOVE:
+                        float dx = event.getRawX() - touchStartX;
+                        float dy = event.getRawY() - touchStartY;
+                        if (Math.hypot(dx, dy) >= dp(6)) {
+                            dragged = true;
+                        }
+                        if (dragged) {
+                            panelParams.x = Math.max(0, startX + Math.round(dx));
+                            panelParams.y = Math.max(0, startY + Math.round(dy));
+                            panelX = panelParams.x;
+                            panelY = panelParams.y;
+                            try {
+                                windowManager.updateViewLayout(panelView, panelParams);
+                            } catch (Exception e) {
+                                Log.w(TAG, "updateViewLayout failed", e);
+                            }
+                        }
+                        return true;
+                    case MotionEvent.ACTION_UP:
+                        if (dragged) {
+                            savePanelPos();
+                        } else {
+                            setPanelCollapsed(false);
+                        }
+                        return true;
+                    default:
+                        return false;
+                }
+            }
+        });
+        panelView.addView(miniBubble);
 
         panelView.addOnLayoutChangeListener((v, l, t, r, b, ol, ot, or2, ob) -> {
             panelW = r - l;
@@ -298,6 +381,57 @@ public class AutoService extends AccessibilityService {
             Log.e(TAG, "Failed to add floating panel", e);
             panelView = null;
         }
+    }
+
+    private void savePanelPos() {
+        if (panelParams == null) return;
+        getSharedPreferences(MainActivity.PREFS_NAME, MODE_PRIVATE)
+                .edit()
+                .putInt(KEY_PANEL_X, panelParams.x)
+                .putInt(KEY_PANEL_Y, panelParams.y)
+                .apply();
+    }
+
+    private void setPanelCollapsed(boolean collapsed) {
+        panelCollapsed = collapsed;
+        if (expandedRow != null) {
+            expandedRow.setVisibility(collapsed ? View.GONE : View.VISIBLE);
+        }
+        if (miniBubble != null) {
+            miniBubble.setVisibility(collapsed ? View.VISIBLE : View.GONE);
+            updateMiniBubbleAppearance(running);
+        }
+        if (!collapsed && panelParams != null && windowManager != null && panelView != null) {
+            int[] scr = getScreenSize();
+            int maxLeft = Math.max(0, scr[0] - dp(320));
+            if (panelParams.x > maxLeft) {
+                panelParams.x = maxLeft;
+                panelX = panelParams.x;
+                try {
+                    windowManager.updateViewLayout(panelView, panelParams);
+                } catch (Exception e) {
+                    Log.w(TAG, "updateViewLayout on expand failed", e);
+                }
+            }
+        }
+    }
+
+    private void updateMiniBubbleAppearance(boolean isRunning) {
+        if (miniBubble == null) return;
+        GradientDrawable bg = new GradientDrawable();
+        bg.setCornerRadius(dp(17));
+        if (isRunning) {
+            miniBubble.setText("●");
+            miniBubble.setTextColor(0xFF4ADE80);
+            bg.setColor(0xD80F172A);
+            bg.setStroke(dp(2), 0xFF22C55E);
+        } else {
+            miniBubble.setText("☰");
+            miniBubble.setTextColor(Color.WHITE);
+            bg.setColor(0xCC1E293B);
+            bg.setStroke(dp(1), 0xFF38BDF8);
+        }
+        miniBubble.setBackground(bg);
     }
 
     private Button createPanelButton(String text, int color) {
@@ -486,6 +620,7 @@ public class AutoService extends AccessibilityService {
         if (statusText != null) {
             statusText.setText(status);
         }
+        updateMiniBubbleAppearance(isRunning);
         if (panelView != null && panelParams != null && windowManager != null) {
             if (isRunning) {
                 panelParams.flags |= WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON;
@@ -1328,6 +1463,8 @@ public class AutoService extends AccessibilityService {
                 Log.w(TAG, "removePanel failed", e);
             }
             panelView = null;
+            expandedRow = null;
+            miniBubble = null;
             panelParams = null;
             toggleBtn = null;
             pickBtn = null;

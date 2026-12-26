@@ -4,10 +4,10 @@
 
 <p>
   <a href="https://github.com/Kmali233/AutoTapper/releases/latest">
-    <img src="https://img.shields.io/badge/Download-Latest%20APK%20(v2.8)-22c55e?style=for-the-badge&logo=android&logoColor=white" alt="Download Latest APK"/>
+    <img src="https://img.shields.io/badge/Download-Latest%20APK%20(v2.9)-22c55e?style=for-the-badge&logo=android&logoColor=white" alt="Download Latest APK"/>
   </a>
   <a href="https://github.com/Kmali233/AutoTapper/releases">
-    <img src="https://img.shields.io/badge/Releases-v1.0%20~%20v2.8-38bdf8?style=for-the-badge&logo=github" alt="All Releases"/>
+    <img src="https://img.shields.io/badge/Releases-v1.0%20~%20v2.9-38bdf8?style=for-the-badge&logo=github" alt="All Releases"/>
   </a>
   <img src="https://img.shields.io/badge/Android-11%2B%20(API%2030)-3DDC84?style=for-the-badge&logo=android&logoColor=white" alt="Android 11+"/>
   <img src="https://img.shields.io/badge/Root-Not%20Required-f59e0b?style=for-the-badge" alt="No Root"/>
@@ -41,8 +41,8 @@
 
 | 下载入口 | 说明 |
 | --- | --- |
-| [**👉 最新版本直达（Latest Release · v2.8）**](https://github.com/Kmali233/AutoTapper/releases/latest) | **推荐下载**：在页面底部 `Assets` 中下载 **`AutoTapper-v2.8.apk`** |
-| [**📚 全部历史版本（All Releases）**](https://github.com/Kmali233/AutoTapper/releases) | 查看 `v1.0` → `v2.8` 完整迭代历史与各版本更新说明（最新在最上方） |
+| [**👉 最新版本直达（Latest Release · v2.9）**](https://github.com/Kmali233/AutoTapper/releases/latest) | **推荐下载**：在页面底部 `Assets` 中下载 **`AutoTapper-v2.9.apk`** |
+| [**📚 全部历史版本（All Releases）**](https://github.com/Kmali233/AutoTapper/releases) | 查看 `v1.0` → `v2.9` 完整迭代历史与各版本更新说明（最新在最上方） |
 
 ### 系统要求与权限配置
 - **系统版本**：Android 11（API 30）及以上，**无需 Root**。
