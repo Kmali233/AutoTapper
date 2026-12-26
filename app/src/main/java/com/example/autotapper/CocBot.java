@@ -229,7 +229,7 @@ public class CocBot {
                 svc.setStatus(prefix + "战术补漏检测");
                 AutoService.Shot checkShot = svc.captureSync();
                 if (checkShot != null) {
-                    if (matchesNow(checkShot, Calib.Item.RETURN)) {
+                    if (isReturnShot(checkShot)) {
                         battleAlreadyEnded = true;
                     } else {
                         for (int i = 0; i < k && svc.isRunning(); i++) {
@@ -271,7 +271,7 @@ public class CocBot {
                 svc.setStatus(prefix + "检测余兵补放");
                 AutoService.Shot checkShot = svc.captureSync();
                 if (checkShot != null) {
-                    if (matchesNow(checkShot, Calib.Item.RETURN)) {
+                    if (isReturnShot(checkShot)) {
                         battleAlreadyEnded = true;
                     } else {
                         for (int i = 0; i < k && svc.isRunning(); i++) {
@@ -321,7 +321,7 @@ public class CocBot {
                 if (!svc.isRunning()) return false;
 
                 AutoService.Shot preSkillShot = svc.captureSync();
-                if (preSkillShot != null && matchesNow(preSkillShot, Calib.Item.RETURN)) {
+                if (preSkillShot != null && isReturnShot(preSkillShot)) {
                     battleAlreadyEnded = true;
                 } else {
                     svc.setStatus(prefix + "释放英雄技能");
@@ -335,20 +335,20 @@ public class CocBot {
         }
         if (!svc.isRunning()) return false;
 
-        // 等待结算界面
+        // 等待结算界面（「回营」或「领取奖励」绿色按钮）
         svc.setStatus(prefix + "等待结束");
-        if (!battleAlreadyEnded && !waitFor(Calib.Item.RETURN, cfg.battleWaitSec * 1000L, 2000)) {
+        if (!battleAlreadyEnded && !waitForReturn(cfg.battleWaitSec * 1000L, 2000)) {
             fail("等待战斗结束超时，已停止");
             return false;
         }
-        humanSleep(1000, 2000);
+        humanSleep(1000, 1800);
         if (!svc.isRunning()) return false;
 
-        svc.setStatus(prefix + "点击回营");
+        svc.setStatus(prefix + "点击回营/领奖");
         tapItem(Calib.Item.RETURN);
 
-        if (!waitForLobby(20000, 1000)) {
-            fail("回营后未识别到大厅，已停止");
+        if (!returnToLobbyAfterEnd(prefix)) {
+            fail("回营/领奖后未识别到大厅，已停止");
             return false;
         }
         return true;
@@ -518,15 +518,71 @@ public class CocBot {
             return false;
         }
         AutoService.Shot shot = svc.captureSync();
-        if (shot != null && matchesNow(shot, Calib.Item.RETURN)) {
-            svc.setStatus("检测到结算页，点击回营");
+        if (shot != null && isReturnShot(shot)) {
+            svc.setStatus("检测到结算页，点击回营/领奖");
             tapItem(Calib.Item.RETURN);
-            if (waitForLobby(20000, 1000)) {
+            if (returnToLobbyAfterEnd("")) {
                 return true;
             }
         }
         fail("未识别到大厅，已停止");
         return false;
+    }
+
+    private boolean isReturnShot(AutoService.Shot shot) {
+        if (shot == null) {
+            return false;
+        }
+        if (matchesNow(shot, Calib.Item.RETURN)) {
+            return true;
+        }
+        // 兼容结算页底部按钮变成「📦 领取奖励」：底部居中亮草绿色按钮占比显著（0.66~0.77 vs 其他界面 <= 0.14）
+        int[] pt = Calib.point(svc, Calib.Item.RETURN, shot.w, shot.h);
+        int rw = Math.max(30, Math.round(0.14f * shot.w));
+        int rh = Math.max(20, Math.round(0.09f * shot.h));
+        double gr = ImageMatcher.limeGreenRatio(shot.px, shot.w, shot.h, pt[0], pt[1], rw, rh);
+        Log.d(TAG, "isReturnShot limeGreen fallback gr=" + gr);
+        return gr >= 0.35;
+    }
+
+    private boolean waitForReturn(long timeoutMs, long pollMs) {
+        long deadline = System.currentTimeMillis() + timeoutMs;
+        while (svc.isRunning()) {
+            AutoService.Shot shot = svc.captureSync();
+            if (isReturnShot(shot)) {
+                return true;
+            }
+            if (System.currentTimeMillis() >= deadline) {
+                break;
+            }
+            svc.sleepMs(pollMs);
+        }
+        return false;
+    }
+
+    /**
+     * 点击「回营」或「领取奖励」后等待返回大厅；若触发宝箱开箱动画则自动轻点屏幕中央领奖并继续回营。
+     */
+    private boolean returnToLobbyAfterEnd(String prefix) {
+        if (waitForLobby(8000, 1000)) {
+            return true;
+        }
+        int[] scr = svc.getScreenSize();
+        for (int tries = 0; tries < 8 && svc.isRunning(); tries++) {
+            AutoService.Shot shot = svc.captureSync();
+            if (isLobbyShot(shot)) {
+                return true;
+            }
+            if (isReturnShot(shot)) {
+                svc.setStatus(prefix + "再次点击回营");
+                tapItem(Calib.Item.RETURN);
+            } else {
+                svc.setStatus(prefix + "领取宝箱奖励(" + (tries + 1) + ")");
+                svc.tap(Math.round(0.50f * scr[0]), Math.round(0.55f * scr[1]));
+            }
+            svc.sleepMs(1500);
+        }
+        return waitForLobby(10000, 1000);
     }
 
     private boolean isLobbyShot(AutoService.Shot shot) {
@@ -603,7 +659,7 @@ public class CocBot {
                     svc.sleepMs(a.durMs);
                     if (!svc.isRunning()) return false;
                     AutoService.Shot shot = svc.captureSync();
-                    if (shot != null && matchesNow(shot, Calib.Item.RETURN)) {
+                    if (shot != null && isReturnShot(shot)) {
                         return true;
                     }
                     break;
@@ -622,7 +678,7 @@ public class CocBot {
         int[] prevCard = null;
         AutoService.Shot initShot = svc.captureSync();
         if (initShot != null) {
-            if (matchesNow(initShot, Calib.Item.RETURN)) {
+            if (isReturnShot(initShot)) {
                 return true;
             }
             int sx = Math.round((float) slot[0] * initShot.w / Math.max(1, scr[0]));
@@ -654,7 +710,7 @@ public class CocBot {
             if (curShot == null) {
                 continue;
             }
-            if (matchesNow(curShot, Calib.Item.RETURN)) {
+            if (isReturnShot(curShot)) {
                 return true;
             }
             int sx = Math.round((float) slot[0] * curShot.w / Math.max(1, scr[0]));

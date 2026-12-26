@@ -167,6 +167,29 @@ public class ImageMatcher {
         return total == 0 ? 0.0 : (double) yellowCount / total;
     }
 
+    public static double limeGreenRatio(int[] px, int w, int h, int cx, int cy, int rw, int rh) {
+        int bw = Math.max(1, Math.min(rw, w));
+        int bh = Math.max(1, Math.min(rh, h));
+        int left = clamp(cx - bw / 2, 0, w - bw);
+        int top = clamp(cy - bh / 2, 0, h - bh);
+        int greenCount = 0;
+        int total = 0;
+        for (int y = 0; y < bh; y += 2) {
+            int row = (top + y) * w + left;
+            for (int x = 0; x < bw; x += 2) {
+                int c = px[row + x];
+                int r = (c >> 16) & 0xFF;
+                int g = (c >> 8) & 0xFF;
+                int b = c & 0xFF;
+                if (g > 175 && (g - b) > 75 && g >= r && r > 110) {
+                    greenCount++;
+                }
+                total++;
+            }
+        }
+        return total == 0 ? 0.0 : (double) greenCount / total;
+    }
+
     public static double regionDiff(int[] a, int[] b) {
         if (a == null || b == null || a.length == 0 || a.length != b.length) {
             return 255.0;

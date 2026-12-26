@@ -1216,6 +1216,14 @@ public class AutoService extends AccessibilityService {
                             sb.append(item.label).append(" 双黄大厅✓");
                             continue;
                         }
+                    } else if (!ok && item == Calib.Item.RETURN) {
+                        int rw = Math.max(30, Math.round(0.14f * shot.w));
+                        int rh = Math.max(20, Math.round(0.09f * shot.h));
+                        double gr = ImageMatcher.limeGreenRatio(shot.px, shot.w, shot.h, pt[0], pt[1], rw, rh);
+                        if (gr >= 0.35) {
+                            sb.append(item.label).append(" 绿按钮✓");
+                            continue;
+                        }
                     }
                     sb.append(item.label).append(" ").append(Math.round(sc))
                             .append(ok ? " ✓" : " ✗");
